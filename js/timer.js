@@ -1,7 +1,6 @@
 // The rest timer. It saves the time your rest ENDS instead of counting down,
 // so it is still right after the phone pauses the app.
 const STORE = 'gym-tracker-rest';
-const RINGS = 'gym-tracker-rings';
 let rest = null, alarm = 0, screenLock = null, listener = () => {};
 try { rest = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { /* no rest running */ }
 
@@ -30,8 +29,8 @@ async function stayAwake(on) {
   } catch (e) { /* the phone said no, for example on low battery */ }
 }
 
-export function start(seconds, body) {
-  rest = { id: crypto.randomUUID(), seconds, end: Date.now() + seconds * 1000, body: body || 'Time for your next set', rang: 0 };
+export function start(seconds, body, more) {
+  rest = { id: crypto.randomUUID(), seconds, end: Date.now() + seconds * 1000, body, rang: 0, more };
   keep(); set(); stayAwake(true);
   tellHelper({ type: 'rest', id: rest.id, end: rest.end, body: rest.body });
   listener();
@@ -50,7 +49,7 @@ async function ring() {
   if (!rest || rest.rang) return;
   if (Date.now() < rest.end) { set(); return; }
   const mine = rest, hidden = document.hidden;
-  mine.rang = Date.now(); mine.hidden = hidden; keep(); stayAwake(false);
+  mine.rang = Date.now(); keep(); stayAwake(false);
   listener();
   if (!hidden) {
     if (mine.rang - mine.end < 3000 && navigator.vibrate) navigator.vibrate([300, 150, 300]);
@@ -58,17 +57,6 @@ async function ring() {
     const reg = await navigator.serviceWorker.ready;
     if (rest === mine) reg.showNotification('Rest over', { body: mine.body, tag: 'rest', icon: 'icons/icon-192.png', badge: 'icons/badge.png' });
   }
-  finished(mine);
-}
-
-/** Works out how the alert went. Only the test version uses this. */
-let onFinished = () => {};
-export const onResult = fn => { onFinished = fn; };
-async function finished(r) {
-  await new Promise(ok => setTimeout(ok, 1200));
-  let helper = null;
-  try { const hit = await (await caches.open(RINGS)).match('ring-' + r.id); helper = hit ? Number(await hit.text()) : null; } catch (e) { /* no record */ }
-  onFinished({ seconds: r.seconds, end: r.end, page: r.rang, hidden: r.hidden, helper });
 }
 
 document.addEventListener('visibilitychange', () => {
