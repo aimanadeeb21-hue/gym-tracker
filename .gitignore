@@ -1,0 +1,4 @@
+# Gym data and backups must never be uploaded here
+*.json
+*.csv
+*.xlsx

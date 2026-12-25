@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080B">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<title>Gym Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Shown once on each device, until the sheet is connected -->
+<main id="connect" class="page narrow" hidden>
+  <header><h1>Gym Tracker</h1></header>
+  <form id="connect-form" class="card">
+    <h2>Connect your sheet</h2>
+    <p class="soft">You only do this once on each device.</p>
+    <label for="link">Web app link</label>
+    <input id="link" class="field" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+    <label for="key">Secret key</label>
+    <input id="key" class="field" type="password" autocomplete="off">
+    <p id="connect-error" class="error" role="alert"></p>
+    <button class="main gap" type="submit">Connect</button>
+  </form>
+</main>
+
+<main id="home" class="page narrow" hidden>
+  <header><h1>Gym Tracker</h1><span id="status" class="small" role="status"></span></header>
+  <section class="card stack">
+    <h2>Test 1: saving</h2>
+    <p class="soft tight">Saves one made-up set to your Google Sheet: 10 kg for 8 reps.</p>
+    <button id="save" class="main" type="button">Save one set</button>
+    <div id="saved" class="between" hidden><span id="count"></span><button id="clear" class="quiet danger" type="button">Delete test sets</button></div>
+  </section>
+  <section class="card stack">
+    <h2>Test 2: rest timer</h2>
+    <p id="allow-note" class="soft tight"></p>
+    <button id="allow" class="quiet" type="button" hidden>Allow notifications</button>
+    <div id="picks" class="pair"><button class="main" type="button" data-rest="10">Rest 10 sec</button><button class="main" type="button" data-rest="60">Rest 1 min</button></div>
+    <button id="rest" type="button" hidden><span><b id="rest-title"></b><small id="rest-sub"></small></span><span id="rest-time" role="timer"></span></button>
+    <div id="results"></div>
+  </section>
+  <button id="share" class="quiet" type="button">Connect another device</button>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-in"><div class="between"><h2 id="sheet-title"></h2><button id="sheet-close" class="iconlink" type="button" aria-label="Close"></button></div><div id="sheet-body"></div></div></dialog>
+
+<script src="lib/qrcode.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
