@@ -14,6 +14,10 @@ export function start(wid) {
   now = { id: crypto.randomUUID(), wid, date: S.today(), started: new Date().toISOString(), skip: {}, swap: {}, first: {}, more: {}, lift: {} };
   keep();
 }
+/** Stops a workout that has nothing in it yet, and hands it back in case that was a mistake. */
+export function cancel() { const old = now; now = null; keep(); return old; }
+export function restore(old) { now = old; keep(); }
+export const empty = () => !allSets().length;
 export const minutes = () => Math.max(0, Math.floor((Date.now() - new Date(now.started)) / 1000));
 
 export function items() {

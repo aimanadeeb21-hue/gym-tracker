@@ -38,7 +38,9 @@ function week() {
   const from = G.monday(S.today()), done = G.sessions(W.liveId()).filter(w => w.date >= from);
   return { done, of: id => done.find(w => G.more(w).w === id) };
 }
+let chosen = '';
 function nextUp() {
+  if (chosen && G.workout(chosen)) return G.workout(chosen);
   const list = G.routine().workouts, wk = week(), left = list.find(w => !wk.of(w.id));
   if (left) return left;
   const last = G.sessions(W.liveId()).sort((a, b) => a.started < b.started ? 1 : -1)[0], i = last ? list.findIndex(w => w.id === G.more(last).w) : -1;
@@ -59,9 +61,9 @@ function home() {
   later(() => { if (kg.length) Chart.line(chart, kg.slice(-6).map(b => ({ label: b.date === S.today() ? 'Today' : G.short(b.date), value: b.kg })), 'Body weight'); });
   return [top, el('div', { class: 'cols' },
     el('div', { class: 'col' },
-      card('stack', el('div', {}, el('p', { class: 'soft tight' }, now ? 'Happening now' : 'Next up'), el('p', { class: 'huge' }, next.name), el('p', { class: 'soft tight' }, countText(next))),
-        button('main', now ? 'Carry on' : 'Start workout', () => { if (!now) W.start(next.id); go('workout'); }, { disabled: !next.items.length }),
-        !now && r.workouts.length > 1 && button('quiet', 'Pick a different one', pickWorkout)),
+      card('stack', el('div', {}, el('p', { class: 'soft tight' }, now ? 'Happening now' : 'Next up'), now || r.workouts.length < 2 ? el('p', { class: 'huge' }, next.name) : el('button', { class: 'huge pick', type: 'button', 'aria-label': `${next.name}. Tap to pick a different workout`, onclick: () => pickWorkout(next.id) }, el('span', { class: 'pick-name' }, next.name), icon('drop', '#B9A8FF', 26, 2.2)), el('p', { class: 'soft tight' }, countText(next))),
+        button('main', now ? 'Carry on' : 'Start workout', () => { if (!now) { W.start(next.id); chosen = ''; } go('workout'); }, { disabled: !next.items.length }),
+        now && W.empty() && button('quiet', 'Cancel workout', cancelWork)),
       card('', between(el('h2', {}, 'This week'), el('span', { class: 'count' }, String(wk.done.length), el('span', {}, ` of ${r.goal} done`))),
         el('div', {}, r.workouts.map(w => {
           const s = wk.of(w.id), m = s && G.more(s), skip = m && m.skip || [];
@@ -75,8 +77,14 @@ function home() {
       card('', between(el('h2', {}, 'Body weight'), el('button', { class: 'quiet', type: 'button', onclick: weigh }, 'Add')), kg.length ? el('p', { class: 'huge' }, G.num(kg[kg.length - 1].kg), el('span', {}, ' kg')) : el('p', { class: 'soft tight' }, 'Nothing here yet.'), chart, kg.length > 0 && button('link small', 'See all', weighIns)),
       link('workouts', 'card row-link', el('span', {}, el('b', {}, 'My workouts'), el('small', {}, 'Add, change or delete')), icon('next', '#A5A3B3'))))];
 }
-function pickWorkout() {
-  open('Pick a workout', el('div', {}, G.routine().workouts.map(w => el('button', { class: 'row line-top', type: 'button', onclick: () => { shut(); W.start(w.id); go('workout'); }, disabled: !w.items.length }, el('span', { class: 'grow' }, el('b', { class: 'name' }, w.name), el('small', {}, countText(w))), icon('next', '#A5A3B3', 18)))));
+/** Picking only changes the name on the card. Nothing starts until you press Start workout. */
+function pickWorkout(current) {
+  const wk = week();
+  open('Which workout?', el('div', {}, G.routine().workouts.map(w => el('button', { class: 'row line-top', type: 'button', 'aria-pressed': String(w.id === current), onclick: () => { chosen = w.id; shut(); draw(); } }, el('span', { class: 'grow' }, el('b', { class: 'name' }, w.name), el('small', {}, countText(w) + (wk.of(w.id) ? ', done this week' : ''))), w.id === current && icon('tick', '#A48DFF', 22, 2.4)))));
+}
+function cancelWork() {
+  const old = W.cancel(); if (T.current()) T.stop();
+  chosen = old.wid; go(''); toast('Workout cancelled', () => { W.restore(old); chosen = ''; go('workout'); });
 }
 const readKg = v => { const n = parseFloat(String(v).replace(',', '.')); return n >= 0 && n <= 1000 ? Math.round(n * 1000) / 1000 : null; };
 function weigh() {
@@ -113,13 +121,12 @@ function work() {
         : x.last ? ['Last ', ...summary(ex, x.last.sets)] : `${x.sets} × ${x.low}–${x.high}`;
       return link('do-' + x.id, 'row', mark(m ? m.way : x.done.length ? 'part' : 'todo'), el('span', { class: 'grow' }, el('b', { class: 'name' }, x.name + (x.optional ? ' (optional)' : '')), el('small', {}, sub), x.was && el('small', {}, 'Instead of ' + G.exercise(x.was).name)), icon('next', '#A5A3B3', 18));
     })),
-    el('div', { class: 'two' }, link('add-' + w.id, 'quiet', icon('plus', '#A5A3B3', 18, 2), 'Add exercise'), button('quiet strong', 'Finish workout', askFinish))];
+    el('div', { class: 'two' }, link('add-' + w.id, 'quiet', icon('plus', '#A5A3B3', 18, 2), 'Add exercise'), W.empty() ? button('quiet', 'Cancel workout', cancelWork) : button('quiet strong', 'Finish workout', askFinish))];
 }
 function askFinish() {
-  const out = W.leftOut(), any = state.tabs.Sets.some(r => r.session_id === W.liveId());
+  const out = W.leftOut();
   const done = () => { const n = G.workout(W.live().wid).name; W.finish(); if (T.current()) T.stop(); shut(); go(''); toast(n + ' saved'); };
   const bin = button('quiet danger', 'Throw this workout away', () => { W.throwAway(); if (T.current()) T.stop(); shut(); go(''); toast('Workout deleted'); });
-  if (!any) { open('Nothing logged yet', el('p', {}, 'There are no sets to save.'), button('main', 'Keep going', shut), bin); return; }
   open('Finish workout?', out.length > 0 && el('p', {}, 'These will count as skipped: ', el('span', { class: 'ish' }, out.map(x => x.name).join(', ')), '.'), button('main', 'Finish', done), button('quiet', 'Keep going', shut), bin);
 }
 

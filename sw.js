@@ -1,7 +1,7 @@
 // Two jobs. It keeps a copy of the app on the device so it opens without internet,
 // and it helps the rest timer alert you when the app is not on the screen.
 // It never stores your gym data.
-const CACHE = 'gym-tracker-app-2';
+const CACHE = 'gym-tracker-app-3';
 const FILES = ['./', 'index.html', 'style.css', 'js/app.js', 'js/gym.js', 'js/session.js', 'js/ui.js', 'js/charts.js', 'js/store.js', 'js/timer.js', 'js/icons.js', 'lib/qrcode.js', 'fonts/figtree.woff2', 'icons/icon-192.png', 'icons/badge.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => e.waitUntil(

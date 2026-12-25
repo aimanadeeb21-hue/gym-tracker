@@ -177,3 +177,6 @@ button.quiet:disabled { opacity: .45; cursor: default; }
 .stack:empty { display: none; }
 .heads span { text-align: center; }
 .heads { min-height: 0; margin-bottom: -4px; }
+.pick { display: flex; align-items: center; gap: 6px; min-height: 48px; text-align: left; max-width: 100%; }
+.pick .pick-name { font-size: inherit; color: inherit; letter-spacing: inherit; }
+.pick svg { flex-shrink: 0; }
