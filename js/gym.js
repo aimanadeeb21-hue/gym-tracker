@@ -63,8 +63,15 @@ export function history(id, leaveOut) {
   });
   return list;
 }
+/** Going lighter to reach your target reps is not going down. It counts when last time was under
+ *  the lowest target reps, and this time is lighter with more reps. */
+function lighter(ex, before, now) {
+  const id = more(before[0]).item, it = routine().workouts.flatMap(w => w.items).find(i => i.id === id), a = bestSet(ex, before), b = bestSet(ex, now);
+  return Boolean(it) && a.reps < it.low && (b.weight || 0) < (a.weight || 0) && b.reps > a.reps;
+}
 function mark(ex, before, t) {
   t.way = before ? compare(ex, before.sets, t.sets) : 'new';
+  if (t.way === 'down' && lighter(ex, before.sets, t.sets)) t.way = 'reset';
   t.run = t.way === 'same' ? before.run + 1 : 1;
   if (t.way === 'same' && t.run >= 3) t.way = 'stuck';
   return t;

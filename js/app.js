@@ -11,7 +11,7 @@ const { state } = S;
 const go = h => { if (location.hash.slice(1) === h) draw(); else location.hash = h; };
 const link = (hash, cls, ...kids) => el('a', { href: '#' + hash, class: cls }, ...kids);
 const head = (title, back, right) => el('header', { class: back === undefined ? '' : 'top' }, el('div', { class: 'headline' }, back !== undefined && el('a', { class: 'iconlink back', href: '#' + back, 'aria-label': 'Back' }, icon('prev', undefined, 24, 2)), el('h1', {}, title)), right);
-const ways = { up: 'Up from last time', same: 'Same as last time', down: 'Down from last time', new: 'Saved. This is your starting point.' };
+const ways = { up: 'Up from last time', same: 'Same as last time', down: 'Down from last time', new: 'Saved. This is your starting point.', reset: 'Lighter, more reps. This is your new starting point.' };
 const wayText = m => m.way === 'stuck' ? `Same for ${m.run} workouts` : ways[m.way];
 
 /* ---------- sets in words ---------- */
@@ -116,7 +116,7 @@ function work() {
   return [head(w.name, '', workClock()),
     card('rows', W.items().map(x => {
       const ex = G.exercise(x.exId), m = x.full && x.done.length ? G.liveMark(x.exId, W.liveId(), x.done) : null, per = x.two ? 2 : 1;
-      const sub = x.skipped ? el('span', { class: 'ish' }, 'Skipped today') : m ? [...summary(ex, x.done), m.way === 'stuck' && el('span', { class: 'stuck' }, ` same for ${m.run} workouts`)]
+      const sub = x.skipped ? el('span', { class: 'ish' }, 'Skipped today') : m ? [...summary(ex, x.done), m.way === 'stuck' && el('span', { class: 'stuck' }, ` same for ${m.run} workouts`), m.way === 'reset' && el('span', { class: 'lilac' }, ' lighter, more reps')]
         : x.done.length ? el('span', { class: 'lilac' }, x.done.length % per ? `Set ${W.setNumber(x, x.done.length)} started` : `${x.done.length / per} of ${x.sets} sets done`)
         : x.last ? ['Last ', ...summary(ex, x.last.sets)] : `${x.sets} × ${x.low}–${x.high}`;
       return link('do-' + x.id, 'row', mark(m ? m.way : x.done.length ? 'part' : 'todo'), el('span', { class: 'grow' }, el('b', { class: 'name' }, x.name + (x.optional ? ' (optional)' : '')), el('small', {}, sub), x.was && el('small', {}, 'Instead of ' + G.exercise(x.was).name)), icon('next', '#A5A3B3', 18));
@@ -349,7 +349,7 @@ function progress() {
     card('', between(el('h2', {}, 'Workouts'), el('span', { class: 'small' }, by === 'w' ? `Goal ${G.routine().goal} a week` : by === 'm' ? 'Each month' : 'Each year')), chart),
     el('div', { class: 'legend' }, [['up', 'up'], ['same', 'same'], ['down', 'down'], ['stuck', 'same 3+ times']].map(([k, t]) => el('span', {}, mark(k), t))),
     card('rows', el('div', { class: 'line' }, el('h2', {}, 'Your exercises'), el('span', { class: 'small' }, by === 'w' ? 'Latest vs last time' : by === 'm' ? 'Best each month' : 'Best each year')),
-      list.length ? list.map(x => link('ex-' + x.id, 'row', mark(x.way), el('span', { class: 'grow' }, el('b', { class: 'name' }, x.ex.name), el('small', {}, x.from ? w(x.ex, x.from) + ' → ' : '', w(x.ex, x.to), !x.from && ', first time', x.way === 'stuck' && el('span', { class: 'stuck' }, ` same for ${x.run} workouts`))), icon('next', '#A5A3B3', 18))) : el('p', { class: 'empty' }, 'Finish a workout and your exercises show up here.')),
+      list.length ? list.map(x => link('ex-' + x.id, 'row', mark(x.way), el('span', { class: 'grow' }, el('b', { class: 'name' }, x.ex.name), el('small', {}, x.from ? w(x.ex, x.from) + ' → ' : '', w(x.ex, x.to), !x.from && ', first time', x.way === 'stuck' && el('span', { class: 'stuck' }, ` same for ${x.run} workouts`), x.way === 'reset' && el('span', { class: 'lilac' }, ' lighter, more reps'))), icon('next', '#A5A3B3', 18))) : el('p', { class: 'empty' }, 'Finish a workout and your exercises show up here.')),
     skip.length > 0 && card('rows', el('div', { class: 'line' }, el('h2', {}, 'Skipped most'), el('span', { class: 'small' }, G.periodName(by, G.period(by, S.today())))), skip.map(([n, c]) => el('div', { class: 'line' }, el('span', {}, n), el('span', { class: 'ish' }, c === 1 ? '1 time' : c + ' times'))))];
 }
 
@@ -359,7 +359,7 @@ function oneExercise(id) {
   if (!latest) return [top, el('p', { class: 'empty' }, 'Nothing logged for this yet.')];
   const best = G.bestSet(ex, h.flatMap(t => t.sets)), f = G.scorer(ex), g = G.groupBest(id, by, live), shown = g.slice(by === 'w' ? -8 : -12);
   later(() => Chart.line(chart, shown.map(x => ({ label: axis(by, x.key), value: Math.round(f(x.best) * 10) / 10, ish: x.ish })), 'Strength', 4));
-  const word = { up: 'Going up', same: 'Same as last time', down: 'Went down', stuck: `Same for ${latest.run} workouts`, new: 'First time' }[latest.way];
+  const word = { up: 'Going up', same: 'Same as last time', down: 'Went down', stuck: `Same for ${latest.run} workouts`, new: 'First time', reset: 'Lighter, more reps' }[latest.way];
   const rows = by === 'w' ? h.slice().reverse() : g.slice().reverse();
   return [top, card('between', el('div', {}, el('p', { class: 'soft tight' }, 'Best so far'), el('p', { class: 'count' }, kgText(ex, best.weight) + ' × ' + best.reps)), el('span', { class: 'headline small' }, mark(latest.way), word)),
     switcher(),

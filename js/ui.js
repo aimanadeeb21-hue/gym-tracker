@@ -37,7 +37,7 @@ export function choice(options, picked, pick, label) {
   return box;
 }
 
-const LOOK = { up: ['up', '#3FCF97', 'Up'], down: ['down', '#FF7B7B', 'Down'], same: ['same', '#A5A3B3', 'Same'], stuck: ['stuck', '#4FC3F7', 'Stuck'], new: ['tick', '#8468F5', 'First time'] };
+const LOOK = { up: ['up', '#3FCF97', 'Up'], down: ['down', '#FF7B7B', 'Down'], same: ['same', '#A5A3B3', 'Same'], stuck: ['stuck', '#4FC3F7', 'Stuck'], new: ['tick', '#8468F5', 'First time'], reset: ['tick', '#8468F5', 'Lighter, more reps'] };
 export function mark(way) {
   const s = el('span', { class: 'mark', role: 'img', 'aria-label': (LOOK[way] || [0, 0, way === 'part' ? 'Started' : 'Not done'])[2] });
   if (LOOK[way]) s.append(icon(LOOK[way][0], LOOK[way][1], 20, 2.6)); else s.append(el('i', { class: 'ring ' + way }));
