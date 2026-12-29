@@ -3,7 +3,7 @@ import * as S from './store.js';
 const { state } = S;
 
 export const uid = p => p + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
-export const routine = () => Object.assign({ workouts: [], goal: 4, limit: 75 }, state.settings.routine);
+export const routine = () => Object.assign({ workouts: [], goal: 4, limit: 75, gap: 120 }, state.settings.routine);
 export const exercises = () => state.settings.exercises || {};
 export const exercise = id => exercises()[id] || { id, name: (state.tabs.Sets.find(x => x.exercise_id === id) || {}).exercise || 'Exercise', first: 'alt' };
 export const workout = id => routine().workouts.find(w => w.id === id);
@@ -138,7 +138,10 @@ export function readFile(text) {
   const r = d.settings && d.settings.routine, e = d.settings && d.settings.exercises;
   if (r && e) {
     if (!Array.isArray(r.workouts) || !r.workouts.every(w => w.id && w.name && Array.isArray(w.items) && w.items.every(i => i.id && e[i.ex]))) throw new Error('wrong file');
-    out.settings = { routine: r, exercises: Object.assign({}, exercises(), e) };
+    // A blank note in the file never wipes a note you wrote.
+    const all = Object.assign({}, exercises(), e);
+    for (const id in e) if (!e[id].note && exercises()[id]) all[id] = Object.assign({}, e[id], { note: exercises()[id].note || '' });
+    out.settings = { routine: r, exercises: all };
   }
   return out;
 }

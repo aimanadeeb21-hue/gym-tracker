@@ -137,7 +137,7 @@ function restPlan(x) {
   const st = W.step(x), at = W.live().lift[x.id] || 0, f = Math.max(at, x.done.length ? Math.floor((x.done.length - 1) / st) * st : 0), n = f + st, more = n < x.total;
   const mid = x.two && x.between > 0 && f % 2 === 0, s = more ? W.side(x, n).toLowerCase() : '';
   const next = !more ? 'the next exercise' : mid ? `your ${s} side` : `set ${W.setNumber(x, n)}${s ? `, ${s} side` : ''}`;
-  return { seconds: mid ? x.between : x.rest, next, item: x.id, lift: more ? n : f, hint: x.two && !x.between ? 'Tap after both sides' : 'Then ' + next };
+  return { seconds: !more ? G.routine().gap : mid ? x.between : x.rest, next, item: x.id, lift: more ? n : f, hint: x.two && !x.between ? 'Tap after both sides' : 'Then ' + next };
 }
 function restButton(x) {
   const r = T.current(), over = T.over(), plan = restPlan(x), m = r && r.more || {};
@@ -203,18 +203,18 @@ function doing(id) {
         el('div', { class: 'two feel' }, el('button', { type: 'button', onclick: save('Normal') }, 'Normal', el('small', {}, 'got it, good form')), el('button', { type: 'button', class: 'is-ish', onclick: save('Ish') }, 'Ish', el('small', {}, 'barely, or bad form'))),
         fixing && el('div', { class: 'two' }, button('quiet', 'Leave it', () => { draft = {}; draw(); }), button('quiet danger', 'Delete this set', () => { const r = x.done[draft.edit]; S.remove('Sets', r.id); draft = {}; draw(); toast('Set deleted', () => { S.save('Sets', r); draw(); }); }))]
       : [el('div', { class: 'verdict' }, mark(m.way), wayText(m)), link('workout', 'main', 'Back to the list'), button('link', 'Do one more set', () => { a.more[id] = (a.more[id] || 0) + 1; W.keep(); draw(); })]),
-    restButton(x),
+    (going || T.current() || G.routine().gap > 0) && restButton(x),
     el('div', { class: 'two' }, el('button', { class: 'quiet', type: 'button', onclick: () => swap(x) }, icon('swap', '#A5A3B3', 18, 2), 'Swap'), el('button', { class: 'quiet', type: 'button', disabled: n > 0, onclick: () => { a.skip[id] = true; W.keep(); go('workout'); } }, icon('skip', '#A5A3B3', 18, 2), 'Skip today'))];
 }
 
 /* ---------- choosing an exercise by typing or tapping ---------- */
 
 /** A name box with your old exercises underneath. */
-function chooser(leaveOut, pick, typed) {
+function chooser(leaveOut, pick, typed, top = []) {
   const list = el('div', { class: 'rows-in' }), f = field('Name', { placeholder: 'Type any exercise', maxlength: 80, oninput: e => { show(e.target.value); if (typed) typed(e.target.value); } }), box = f.querySelector('input');
   const show = q => {
-    const t = q.trim().toLowerCase(), hits = Object.values(G.exercises()).filter(e => !leaveOut.includes(e.id) && (!t || e.name.toLowerCase().includes(t))).map(e => ({ e, h: G.history(e.id, W.liveId()).pop() })).sort((a, b) => { const x = a.h ? a.h.at : '', y = b.h ? b.h.at : ''; return x === y ? a.e.name.localeCompare(b.e.name) : x < y ? 1 : -1; }).slice(0, 6);
-    list.replaceChildren(...(hits.length ? [el('p', { class: 'label' }, 'Or pick one you have'), ...hits.map(({ e, h }) => el('button', { class: 'row line-top', type: 'button', onclick: () => pick(e) }, el('span', { class: 'grow' }, el('b', { class: 'name' }, e.name), el('small', {}, h ? ['Last ', ...summary(e, h.sets)] : 'Not done yet')), icon('next', '#A5A3B3', 18)))] : []));
+    const t = q.trim().toLowerCase(), hits = Object.values(G.exercises()).filter(e => !leaveOut.includes(e.id) && (!t || e.name.toLowerCase().includes(t))).map(e => ({ e, h: G.history(e.id, W.liveId()).pop(), usual: top.includes(e.id) })).sort((a, b) => { if (a.usual !== b.usual) return a.usual ? -1 : 1; const x = a.h ? a.h.at : '', y = b.h ? b.h.at : ''; return x === y ? a.e.name.localeCompare(b.e.name) : x < y ? 1 : -1; }).slice(0, 6);
+    list.replaceChildren(...(hits.length ? [el('p', { class: 'label' }, 'Or pick one you have'), ...hits.map(({ e, h, usual }) => el('button', { class: 'row line-top', type: 'button', onclick: () => pick(e) }, el('span', { class: 'grow' }, el('b', { class: 'name' }, e.name), el('small', {}, usual && el('span', { class: 'lilac' }, 'Your backup. '), h ? ['Last ', ...summary(e, h.sets)] : 'Not done yet')), icon('next', '#A5A3B3', 18)))] : []));
   };
   show('');
   return { field: f, list, name: () => box.value.trim(), box };
@@ -229,7 +229,9 @@ function useExercise(name, more) {
 function swap(x) {
   let how = x.two ? 'one' : 'both';
   const use = id => { const a = W.live(); if (id === (x.was || x.ex)) delete a.swap[x.id]; else a.swap[x.id] = id; delete a.lift[x.id]; delete a.first[x.id]; delete a.skip[x.id]; W.keep(); shut(); draw(); };
-  const c = chooser([x.exId], e => use(e.id));
+  // Backups come first: ones set for this spot, and ones you have done here before.
+  const usual = [x.was, ...(x.alt || []), ...state.tabs.Sets.filter(r => G.more(r).item === x.id).map(r => r.exercise_id)];
+  const c = chooser([x.exId], e => use(e.id), undefined, usual);
   open('What are you doing instead?', el('p', { class: 'soft tight' }, 'Just for today. Your routine stays the same.'), c.field,
     el('div', {}, el('p', { class: 'label' }, 'If it’s new, how do you do it?'), choice([['both', 'Both together'], ['one', 'One side at a time']], how, k => { how = k; }, 'How do you do it?')),
     button('main', 'Use this', () => { if (c.name()) use(useExercise(c.name(), { two: how === 'one' })); else c.box.focus(); }), c.list);
@@ -243,7 +245,8 @@ function workouts() {
   sortable(box, ids => G.change(x => { x.workouts.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); }));
   return [head('My workouts', ''), r.workouts.length > 0 && box,
     card('stack', smallField('Workouts a week', { inputmode: 'numeric', value: String(r.goal), onchange: e => { const n = parseInt(e.target.value, 10); if (n > 0 && n < 15) G.change(x => { x.goal = n; }); else e.target.value = r.goal; } }),
-      smallField('Time limit (minutes)', { inputmode: 'numeric', value: String(r.limit), onchange: e => { const n = parseInt(e.target.value, 10); if (n > 0 && n < 600) G.change(x => { x.limit = n; }); else e.target.value = r.limit; } })),
+      smallField('Time limit (minutes)', { inputmode: 'numeric', value: String(r.limit), onchange: e => { const n = parseInt(e.target.value, 10); if (n > 0 && n < 600) G.change(x => { x.limit = n; }); else e.target.value = r.limit; } }),
+      smallField('Rest before the next exercise', { value: r.gap ? G.clock(r.gap) : 'Off', onfocus: e => e.target.select(), onchange: e => { const s = G.readRest(e.target.value); if (s !== null) G.change(x => { x.gap = s; }); draw(); } })),
     el('button', { class: 'main', type: 'button', onclick: newWorkout }, icon('plus', '#fff', 20, 2), 'Add workout')];
 }
 function newWorkout() {
@@ -287,7 +290,7 @@ function edit(wid) {
       smallField('Rest between sets', { value: it.rest ? G.clock(it.rest) : 'Off', onfocus: e => e.target.select(), onchange: e => { const s = G.readRest(e.target.value); if (s !== null) item(it.id, i => { i.rest = s; }); draw(); } }),
       choice([['no', 'Always do it'], ['yes', 'Optional']], it.optional ? 'yes' : 'no', k => item(it.id, i => { i.optional = k === 'yes'; }), 'Optional'),
       field('Notes', { value: ex.note || '', maxlength: 300, placeholder: 'Seat height, form, anything', onchange: e => item(it.id, (i, x) => { x.note = e.target.value.trim(); }) }),
-      el('button', { class: 'quiet', type: 'button', onclick: () => { const c = chooser([it.ex], x => put(x.id)), put = id => { item(it.id, i => { i.ex = id; }); shut(); draw(); toast('Replaced'); }; open('Replace ' + ex.name, el('p', { class: 'soft tight' }, 'The old history stays in Progress.'), c.field, button('main', 'Use this', () => { if (c.name()) put(useExercise(c.name(), { two: ex.two })); else c.box.focus(); }), c.list); } }, icon('swap', '#A5A3B3', 18, 2), 'Replace with another exercise'),
+      el('button', { class: 'quiet', type: 'button', onclick: () => { const c = chooser([it.ex], x => put(x.id)), put = id => { item(it.id, i => { i.alt = [i.ex, ...(i.alt || [])].filter((a, k, l) => a !== id && l.indexOf(a) === k).slice(0, 3); i.ex = id; }); shut(); draw(); toast('Replaced'); }; open('Replace ' + ex.name, el('p', { class: 'soft tight' }, 'The old one becomes your backup, first in the Swap list.'), c.field, button('main', 'Use this', () => { if (c.name()) put(useExercise(c.name(), { two: ex.two })); else c.box.focus(); }), c.list); } }, icon('swap', '#A5A3B3', 18, 2), 'Replace with another exercise'),
       el('button', { class: 'quiet danger', type: 'button', onclick: () => { const old = structuredClone(state.settings.routine); G.change(r => { const x = r.workouts.find(y => y.id === wid); x.items = x.items.filter(i => i.id !== it.id); }); opened = ''; draw(); toast(ex.name + ' deleted', () => { S.setSettings({ routine: old }); draw(); }); } }, icon('bin', undefined, 18, 2), 'Delete from ' + w.name),
       el('p', { class: 'small' }, 'Either way, the old history stays in Progress.')));
   }));
